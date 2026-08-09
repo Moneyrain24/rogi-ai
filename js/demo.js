@@ -89,9 +89,42 @@ shadowPlane.material.opacity = 0.34;
    Materials & colorways
    -------------------------------------------- */
 
-const frameMat = new THREE.MeshStandardMaterial({ color: 0x1d1f22, metalness: 0.9, roughness: 0.3 });
+const frameMat = new THREE.MeshStandardMaterial({ color: 0xd8dadd, metalness: 1.0, roughness: 0.16 });
 const moduleMat = new THREE.MeshStandardMaterial({ color: 0x0d0e10, metalness: 0.3, roughness: 0.32 });
-const padMat = new THREE.MeshStandardMaterial({ color: 0x2a2b2e, metalness: 0.1, roughness: 0.7 });
+const padMat = new THREE.MeshPhysicalMaterial({
+  color: 0xdedad6, metalness: 0, roughness: 0.5, transparent: true, opacity: 0.85
+});
+
+/* Marbled acetate for the temple tips (procedural, like the real product) */
+function acetateTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#a89aa4';
+  g.fillRect(0, 0, 256, 256);
+  const cols = ['#6e5a6e', '#8f7d8a', '#4a3d4a', '#b3a2ad', '#5d4a57', '#3a3038', '#907888'];
+  for (let i = 0; i < 260; i++) {
+    g.save();
+    g.translate(Math.random() * 256, Math.random() * 256);
+    g.rotate(Math.random() * Math.PI);
+    g.globalAlpha = 0.35 + Math.random() * 0.5;
+    g.fillStyle = cols[(Math.random() * cols.length) | 0];
+    g.beginPath();
+    g.ellipse(0, 0, 6 + Math.random() * 26, 3 + Math.random() * 10, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const acetateMat = new THREE.MeshPhysicalMaterial({
+  map: acetateTexture(), roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15
+});
+const lensEdgeMat = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.45,
+  envMapIntensity: 2.0
+});
 const lensMat = new THREE.MeshPhysicalMaterial({
   color: 0xe4f6f1, metalness: 0, roughness: 0.02,
   transparent: true, opacity: 0.09, clearcoat: 1, clearcoatRoughness: 0.04,
@@ -139,20 +172,55 @@ function lensOutline(a, b, n, count) {
   return pts;
 }
 
-const LENS_A = 2.55, LENS_B = 1.8, LENS_N = 2.5, LENS_CX = 3.55;
+const LENS_A = 2.55, LENS_B = 1.8, LENS_N = 2.3, LENS_CX = 3.55;
 
-/** One lens assembly: rim tube + glass + (right side) display area. */
+/** Arc of the superellipse outline between angles t0..t1 (radians). */
+function arcPoints(a, b, n, t0, t1, count, mirror) {
+  const pts = [];
+  for (let i = 0; i <= count; i++) {
+    const p = superPoint(t0 + (t1 - t0) * (i / count), a, b, n);
+    pts.push(new THREE.Vector3(mirror ? -p.x : p.x, p.y, 0));
+  }
+  return pts;
+}
+
+/* Half-rim design: metal only wraps the upper part of the lens; the lower
+   edge is exposed polished glass — matching the real Lumery One frame. */
+/* Outer end wraps the corner to the hinge; inner end stops high, where the
+   brow bar takes over (no metal down the inner edge, as on the real frame). */
+const RIM_T0 = -0.18, RIM_T1 = Math.PI - 0.35;
+
+/** One lens assembly: upper half-rim + glass + exposed lens edge. */
 function buildLensAssembly(side) {
   const group = new THREE.Group();
   const sign = side === 'right' ? 1 : -1;
+  const mirror = side === 'left';
 
-  // Rim — tube along the outline
-  const outline = lensOutline(LENS_A, LENS_B, LENS_N, 96)
-    .map(p => new THREE.Vector3(p.x, p.y, 0));
-  const rimCurve = new THREE.CatmullRomCurve3(outline, true, 'catmullrom', 0.5);
-  const rim = new THREE.Mesh(new THREE.TubeGeometry(rimCurve, 200, 0.1, 16, true), frameMat);
+  // Upper rim — open tube over the top of the lens
+  const rimCurve = new THREE.CatmullRomCurve3(
+    arcPoints(LENS_A, LENS_B, LENS_N, RIM_T0, RIM_T1, 64, mirror), false, 'catmullrom', 0.5);
+  const rim = new THREE.Mesh(new THREE.TubeGeometry(rimCurve, 120, 0.095, 14, false), frameMat);
   rim.castShadow = true;
   group.add(rim);
+
+  // Exposed lower lens edge — thin bright line of polished glass
+  const edgeCurve = new THREE.CatmullRomCurve3(
+    arcPoints(LENS_A, LENS_B, LENS_N, RIM_T0, RIM_T1 - Math.PI * 2, 64, mirror), false, 'catmullrom', 0.5);
+  const edge = new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 120, 0.028, 8, false), lensEdgeMat);
+  group.add(edge);
+
+  // End piece at the outer corner — flared plate with two rivets
+  const wing = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.46, 0.13, 3, 0.06), frameMat);
+  wing.position.set(mirror ? -2.4 : 2.4, -0.08, 0.01);
+  wing.rotation.z = (mirror ? -1 : 1) * 0.28;
+  wing.castShadow = true;
+  group.add(wing);
+  for (const dy of [0.13, -0.13]) {
+    const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 10), moduleMat);
+    rivet.rotation.x = Math.PI / 2;
+    rivet.position.set(wing.position.x + (mirror ? -0.05 : 0.05), -0.08 + dy, 0.03);
+    group.add(rivet);
+  }
 
   // Glass
   const shape = new THREE.Shape(lensOutline(LENS_A - 0.04, LENS_B - 0.04, LENS_N, 96));
@@ -177,28 +245,42 @@ const leftLens = buildLensAssembly('left');
 const rightLens = buildLensAssembly('right');
 model.add(leftLens, rightLens);
 
-/* Bridge */
+/* Bridge assembly: continuous brow bar joining both upper rims, with an
+   inverted-U bridge descending over the nose — as on the real frame. */
 const bridgeGroup = new THREE.Group();
 {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-1.05, 0.55, 0),
-    new THREE.Vector3(0, 0.85, -0.1),
-    new THREE.Vector3(1.05, 0.55, 0)
-  ]);
-  const bridge = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.11, 12), frameMat);
-  bridge.castShadow = true;
-  bridgeGroup.add(bridge);
+  // Brow bar with a gentle dip at the center
+  const brow = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+    new THREE.Vector3(1.45, 1.06, 0),
+    new THREE.Vector3(0.7, 1.0, -0.04),
+    new THREE.Vector3(0, 0.88, -0.06),
+    new THREE.Vector3(-0.7, 1.0, -0.04),
+    new THREE.Vector3(-1.45, 1.06, 0)
+  ]), 48, 0.095, 12), frameMat);
+  brow.castShadow = true;
+  bridgeGroup.add(brow);
 
-  // Nose pads
+  // Inverted-U nose bridge merging into the brow center
+  const noseU = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.74, 0.02, -0.05),
+    new THREE.Vector3(0.66, 0.66, -0.06),
+    new THREE.Vector3(0, 0.87, -0.07),
+    new THREE.Vector3(-0.66, 0.66, -0.06),
+    new THREE.Vector3(-0.74, 0.02, -0.05)
+  ]), 48, 0.075, 12), frameMat);
+  noseU.castShadow = true;
+  bridgeGroup.add(noseU);
+
+  // Nose pads on short arms from the U legs
   for (const s of [-1, 1]) {
-    const pad = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.5, 6, 12), padMat);
-    pad.position.set(s * 1.15, -0.55, -0.35);
-    pad.rotation.z = s * 0.35;
+    const pad = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.44, 6, 12), padMat);
+    pad.position.set(s * 0.86, -0.42, -0.38);
+    pad.rotation.z = s * 0.3;
     bridgeGroup.add(pad);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7), frameMat);
-    arm.position.set(s * 1.12, -0.15, -0.18);
-    arm.rotation.z = s * 0.5;
-    arm.rotation.x = 0.4;
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.55), frameMat);
+    arm.position.set(s * 0.8, -0.18, -0.2);
+    arm.rotation.z = s * 0.45;
+    arm.rotation.x = 0.45;
     bridgeGroup.add(arm);
   }
 }
@@ -208,31 +290,40 @@ model.add(bridgeGroup);
 function buildTemple(side) {
   const sign = side === 'right' ? 1 : -1;
   const group = new THREE.Group();
-  const hingeX = sign * (LENS_CX + LENS_A + 0.25);
-  group.position.set(hingeX, 0.55, 0);
+  const hingeX = sign * (LENS_CX + LENS_A + 0.2);
+  group.position.set(hingeX, 0.2, 0);
 
   // Hinge block
-  const hinge = new THREE.Mesh(new RoundedBoxGeometry(0.35, 0.6, 0.35, 3, 0.08), frameMat);
+  const hinge = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.5, 0.3, 3, 0.08), frameMat);
   hinge.castShadow = true;
   group.add(hinge);
 
-  // Arm — flattened tube sweeping back and hooking down behind the ear
+  // Arm — metal front section sweeping back
   const armCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, -0.1),
     new THREE.Vector3(sign * 0.25, 0.05, -3.2),
-    new THREE.Vector3(sign * 0.2, 0, -6.4),
-    new THREE.Vector3(sign * 0.1, -0.35, -8.2),
-    new THREE.Vector3(sign * 0.05, -1.5, -9.1)
+    new THREE.Vector3(sign * 0.2, 0, -6.3)
   ]);
-  const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 64, 0.16, 12), frameMat);
+  const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 48, 0.16, 12), frameMat);
   arm.scale.set(0.6, 1.25, 1);
   arm.castShadow = true;
   group.add(arm);
 
+  // Marbled acetate tip hooking down behind the ear
+  const tipCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(sign * 0.2, 0, -6.0),
+    new THREE.Vector3(sign * 0.1, -0.35, -8.2),
+    new THREE.Vector3(sign * 0.05, -1.5, -9.1)
+  ]);
+  const tip = new THREE.Mesh(new THREE.TubeGeometry(tipCurve, 48, 0.19, 12), acetateMat);
+  tip.scale.set(0.7, 1.2, 1);
+  tip.castShadow = true;
+  group.add(tip);
+
   // Speaker slots near the ear (open-ear audio)
   for (let i = 0; i < 3; i++) {
     const slot = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.5), moduleMat);
-    slot.position.set(sign * 0.28, -0.05, -5.4 - i * 0.7);
+    slot.position.set(sign * 0.28, -0.05, -4.3 - i * 0.6);
     group.add(slot);
   }
 
@@ -334,14 +425,14 @@ const FEATURES = [
   {
     id: 'audio', index: '03', title: 'Open-Ear Audio',
     desc: 'Directional micro-speakers keep you aware of your surroundings.',
-    parent: rightTemple, anchor: new THREE.Vector3(0.36, -0.05, -5.8),
+    parent: rightTemple, anchor: new THREE.Vector3(0.36, -0.05, -4.9),
     labelOffset: [100, 40],
     view: { pos: [14, 3, -6], target: [6, 0, -5] }
   },
   {
     id: 'mics', index: '04', title: 'Dual Mic Array',
     desc: 'Beam-forming microphones for voice commands and notes.',
-    parent: bridgeGroup, anchor: new THREE.Vector3(0, 1.02, 0),
+    parent: bridgeGroup, anchor: new THREE.Vector3(0, 1.16, 0),
     labelOffset: [-110, -50],
     view: { pos: [0, 3, 17], target: [0, 0.5, 0] }
   },

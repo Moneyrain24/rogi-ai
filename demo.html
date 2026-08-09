@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description"
+    content="Interactive 3D demo of Lumery One — smart glasses platform by Rogi.AI Ltd. Rotate, explode and inspect the device in real time.">
+  <meta property="og:title" content="Lumery One — Interactive 3D — Rogi.AI Ltd">
+  <meta property="og:description" content="Rotate, explode and inspect the Lumery One smart glasses platform in real time.">
+  <meta property="og:type" content="website">
+  <title>Lumery One — Interactive 3D — Rogi.AI Ltd</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/demo.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./js/vendor/three.module.min.js",
+        "three/addons/controls/OrbitControls.js": "./js/vendor/OrbitControls.js",
+        "three/addons/environments/RoomEnvironment.js": "./js/vendor/RoomEnvironment.js",
+        "three/addons/geometries/RoundedBoxGeometry.js": "./js/vendor/RoundedBoxGeometry.js"
+      }
+    }
+  </script>
+</head>
+
+<body class="demo-body">
+
+  <!-- ============================================
+       HEADER
+       ============================================ -->
+  <header class="header scrolled demo-header">
+    <div class="demo-header__inner">
+      <a href="index.html" class="header__logo">Rogi<span class="dot">.</span>AI</a>
+      <span class="mono demo-header__title">Lumery One — Interactive 3D</span>
+      <a href="index.html#product" class="demo-header__back mono">← Back to site</a>
+    </div>
+  </header>
+
+  <!-- ============================================
+       VIEWER
+       ============================================ -->
+  <main class="viewer" id="viewer">
+
+    <div class="viewer__glow" aria-hidden="true"></div>
+    <div class="viewer__stage" id="stage" aria-label="Interactive 3D model of Lumery One smart glasses"></div>
+
+    <!-- Hotspot overlay -->
+    <svg class="viewer__lines" id="lines" aria-hidden="true"></svg>
+    <div class="viewer__hotspots" id="hotspots" aria-hidden="true"></div>
+
+    <!-- HUD: top-left -->
+    <div class="hud hud--tl" aria-hidden="true">
+      <div class="hud__label">
+        <span class="hud__index">004</span>
+        <span class="mono">Interactive Inspection</span>
+      </div>
+      <h1 class="hud__title">Lumery<br>One</h1>
+      <p class="mono hud__sub">Procedural model · No external assets</p>
+    </div>
+
+    <!-- HUD: top-right telemetry -->
+    <div class="hud hud--tr mono" id="telemetry" aria-hidden="true">
+      <div class="hud__row"><span>AZ</span><span id="t-az">000.0°</span></div>
+      <div class="hud__row"><span>EL</span><span id="t-el">000.0°</span></div>
+      <div class="hud__row"><span>DIST</span><span id="t-dist">00.0</span></div>
+      <div class="hud__row"><span>MODE</span><span id="t-mode" class="accent">ASSEMBLED</span></div>
+    </div>
+
+    <!-- HUD: bottom-left hint -->
+    <p class="hud hud--bl mono" id="hint" aria-hidden="true">Drag to orbit · Scroll to zoom</p>
+
+    <!-- Feature panel -->
+    <aside class="panel" id="panel" aria-label="Device features">
+      <p class="mono panel__caption">Modules</p>
+      <ul class="panel__list" id="feature-list"></ul>
+    </aside>
+
+    <!-- Control bar -->
+    <div class="controlbar" id="controlbar">
+      <div class="controlbar__group" role="group" aria-label="Colorway">
+        <button class="ctl ctl--swatch active" data-colorway="black" aria-label="Matte Black">
+          <span class="gallery-color-swatch gallery-color-swatch--black"></span><span class="mono">Black</span>
+        </button>
+        <button class="ctl ctl--swatch" data-colorway="silver" aria-label="Polished Silver">
+          <span class="gallery-color-swatch gallery-color-swatch--silver"></span><span class="mono">Silver</span>
+        </button>
+        <button class="ctl ctl--swatch" data-colorway="titanium" aria-label="Titanium Gray">
+          <span class="gallery-color-swatch gallery-color-swatch--titanium"></span><span class="mono">Titanium</span>
+        </button>
+      </div>
+      <div class="controlbar__sep" aria-hidden="true"></div>
+      <div class="controlbar__group" role="group" aria-label="Camera views">
+        <button class="ctl" data-view="threequarter">¾ View</button>
+        <button class="ctl" data-view="front">Front</button>
+        <button class="ctl" data-view="side">Side</button>
+        <button class="ctl" data-view="top">Top</button>
+      </div>
+      <div class="controlbar__sep" aria-hidden="true"></div>
+      <div class="controlbar__group" role="group" aria-label="Display options">
+        <button class="ctl ctl--toggle active" id="btn-rotate" aria-pressed="true">Rotate</button>
+        <button class="ctl ctl--toggle" id="btn-explode" aria-pressed="false">Explode</button>
+        <button class="ctl ctl--toggle active" id="btn-labels" aria-pressed="true">Labels</button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading" id="loading">
+      <span class="mono">Building geometry<span class="loading__dots"></span></span>
+    </div>
+
+    <!-- WebGL fallback -->
+    <div class="fallback" id="fallback" hidden>
+      <p class="mono">WebGL is unavailable in this browser.</p>
+      <img src="assets/lumery-front-black.png" alt="Lumery One — Matte Black, front view">
+      <a href="index.html#product" class="btn btn--secondary">Back to product page</a>
+    </div>
+
+  </main>
+
+  <script type="module" src="js/demo.js"></script>
+</body>
+
+</html>
